@@ -1,0 +1,11 @@
+{
+  "name": "game-console-menu",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "sync:xbox": "node scripts/sync-xbox.mjs",
+    "sync:psn": "node scripts/sync-psn.mjs",
+    "sync": "node scripts/sync-xbox.mjs && node scripts/sync-psn.mjs"
+  }
+}

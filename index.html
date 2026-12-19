@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Console">
+  <meta name="theme-color" content="#08090b">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>Console</title>
+</head>
+<body>
+  <div id="backdrop"><div class="layer"></div><div class="layer"></div></div>
+
+  <header id="topbar">
+    <nav id="tabs"></nav>
+    <div class="status">
+      <button class="icon-btn" data-action="search" aria-label="Search">
+        <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+      </button>
+      <button class="icon-btn" data-action="settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+      </button>
+      <span id="pad" title="No controller detected">
+        <svg viewBox="0 0 24 24"><path d="M7 8h10a4 4 0 0 1 4 4v2.5a2.5 2.5 0 0 1-4.6 1.4L15.5 14h-7l-.9 1.9A2.5 2.5 0 0 1 3 14.5V12a4 4 0 0 1 4-4Z"/></svg>
+      </span>
+      <time id="clock"></time>
+    </div>
+  </header>
+
+  <div id="spot"></div>
+
+  <main id="screens">
+    <section class="screen" data-screen="home"></section>
+    <section class="screen" data-screen="phone"></section>
+    <section class="screen" data-screen="ps"></section>
+    <section class="screen" data-screen="xbox"></section>
+  </main>
+
+  <footer id="hints"></footer>
+  <div id="overlays"></div>
+  <div id="launch"></div>
+  <div id="letter"></div>
+  <div id="toast" role="status"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

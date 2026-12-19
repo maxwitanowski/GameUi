@@ -1,0 +1,1328 @@
+:root {
+  --bg: #08090b;
+  --text: #f5f6f7;
+  --dim: rgba(245, 246, 247, 0.7);
+  --mute: rgba(245, 246, 247, 0.44);
+  --glass: rgba(255, 255, 255, 0.08);
+  --glass-2: rgba(255, 255, 255, 0.15);
+  --line: rgba(255, 255, 255, 0.12);
+  --panel: #1b1d22;
+  --phone: #d5d9de;
+  --ps: #3b82ff;
+  --xbox: #3fc24a;
+
+  --gutter: max(24px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --tile-h: clamp(128px, 37vh, 216px);
+  --tile-w: calc(var(--tile-h) * 2 / 3);
+  --radius: 12px;
+  --ease: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --spring: cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(120% 90% at 20% 0%, #1c1e24 0%, var(--bg) 70%) fixed var(--bg);
+  color: var(--text);
+  font: 14px/1.35 -apple-system, 'SF Pro Text', 'Segoe UI', system-ui, Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: inherit;
+}
+
+kbd {
+  font: 700 10px/1 -apple-system, 'Segoe UI', system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+code {
+  font: 12px ui-monospace, Menlo, Consolas, monospace;
+  background: var(--glass);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+/* ---------- backdrop: a full-screen shot of whatever is focused ---------- */
+
+#backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: transform 0.7s var(--ease);
+}
+
+#backdrop .layer {
+  position: absolute;
+  inset: 0;
+  background: center 30% / cover no-repeat;
+  opacity: 0;
+  transform: scale(1.08);
+  transition: opacity 0.45s ease, transform 1.4s var(--ease);
+}
+
+#backdrop .layer.on {
+  opacity: 1;
+  transform: scale(1);
+  animation: drift 26s ease-in-out 1.4s infinite alternate;
+}
+
+/* Games with no wide artwork get a soft wash of their icon instead. */
+#backdrop .layer.soft {
+  inset: -12%;
+  filter: blur(46px) saturate(1.4);
+}
+
+#backdrop .layer.soft.on {
+  opacity: 0.55;
+  animation: none;
+}
+
+@keyframes drift {
+  to {
+    transform: scale(1.06) translate(-1.2%, -0.8%);
+  }
+}
+
+#backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(8, 9, 11, 0.66) 0%, rgba(8, 9, 11, 0.1) 30%, rgba(8, 9, 11, 0.3) 52%, rgba(8, 9, 11, 0.94) 100%),
+    linear-gradient(90deg, rgba(8, 9, 11, 0.66) 0%, rgba(8, 9, 11, 0) 64%);
+}
+
+/* On the library pages the art is only atmosphere behind the grid. */
+body:not([data-tab='home']) #backdrop::after {
+  background: rgba(8, 9, 11, 0.8);
+}
+
+/* ---------- top bar ---------- */
+
+#topbar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(10px, env(safe-area-inset-top)) var(--gutter) 4px;
+}
+
+#tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#tabs kbd {
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: var(--glass);
+  color: var(--dim);
+}
+
+body:not(.pad) #tabs kbd {
+  display: none;
+}
+
+.seg {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(20, 21, 25, 0.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+
+.tab {
+  padding: 6px 15px;
+  border-radius: 999px;
+  color: var(--dim);
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  transition: color 0.15s;
+}
+
+.tab.on {
+  background: #fff;
+  color: #0b0c0e;
+  animation: tab-in 0.24s var(--ease);
+}
+
+@keyframes tab-in {
+  from {
+    opacity: 0.4;
+    transform: scale(0.92);
+  }
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+}
+
+.status svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgba(20, 21, 25, 0.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  color: var(--text);
+}
+
+.icon-btn:active {
+  background: var(--glass-2);
+}
+
+#pad {
+  margin-left: 4px;
+  color: var(--mute);
+}
+
+#pad.on {
+  color: var(--text);
+}
+
+#clock {
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- spotlight: the focused game, named large above the rows ---------- */
+
+#spot {
+  position: relative;
+  z-index: 2;
+  display: none;
+  flex: none;
+  height: clamp(74px, 21vh, 128px);
+  padding: 0 var(--gutter);
+  pointer-events: none;
+}
+
+[data-tab='home'] #spot {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+#spot h1 {
+  margin: 0;
+  max-width: 80%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: clamp(24px, 7.6vh, 46px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.6);
+}
+
+#spot p {
+  margin: 3px 0 0;
+  max-width: 66%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--dim);
+  font-size: 13px;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+}
+
+#spot p.facts {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--phone);
+}
+
+.dot.ps {
+  background: var(--ps);
+}
+
+.dot.xbox {
+  background: var(--xbox);
+}
+
+#spot .dot,
+.facts .dot {
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+
+#spot.swap > * {
+  animation: spot-in 0.36s var(--ease) backwards;
+}
+
+#spot.swap > :nth-child(2) {
+  animation-delay: 0.04s;
+}
+
+#spot.swap > :nth-child(3) {
+  animation-delay: 0.08s;
+}
+
+@keyframes spot-in {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+/* ---------- screens ---------- */
+
+#screens {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow: hidden auto;
+  padding-bottom: 28px;
+  scrollbar-width: none;
+}
+
+.screen.active {
+  display: block;
+}
+
+.screen {
+  -webkit-mask-image: linear-gradient(transparent, #000 14px);
+  mask-image: linear-gradient(transparent, #000 14px);
+}
+
+.screen::-webkit-scrollbar,
+.shelf::-webkit-scrollbar,
+.pane::-webkit-scrollbar,
+.sheet::-webkit-scrollbar {
+  display: none;
+}
+
+/* Home: the focused row always sits directly under the spotlight, the next one peeks in below. */
+[data-screen='home'] {
+  --tile-h: clamp(92px, 28vh, 176px);
+  padding-bottom: 80vh;
+  -webkit-mask-image: linear-gradient(transparent, #000 14px);
+  mask-image: linear-gradient(transparent, #000 14px);
+}
+
+.row {
+  padding-top: 16px;
+  transition: opacity 0.25s;
+}
+
+.pad [data-screen='home'] .row:not(:has(.focus)) {
+  opacity: 0.6;
+}
+
+.row h2,
+.page-head {
+  padding: 0 var(--gutter);
+}
+
+.row h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--text);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+}
+
+.row h2 small {
+  margin-left: 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--mute);
+}
+
+.shelf {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px var(--gutter) 12px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+.empty {
+  margin: 12px var(--gutter);
+  color: var(--mute);
+}
+
+.page-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 10px 0 2px;
+}
+
+.page-head h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.page-head p {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--mute);
+  font-size: 12.5px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-w), 1fr));
+  gap: 18px 14px;
+  align-items: start;
+  padding: 14px var(--gutter);
+}
+
+/* ---------- tiles ---------- */
+
+.tile {
+  position: relative;
+  flex: none;
+  width: var(--tile-w);
+  display: block;
+  transition: transform 0.26s var(--spring);
+}
+
+.grid .tile {
+  width: auto;
+}
+
+.tile .art {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  transition: filter 0.2s, box-shadow 0.2s;
+}
+
+.tile.is-square .art {
+  aspect-ratio: 1;
+}
+
+.tile.src-phone .art {
+  border-radius: 22.5%;
+}
+
+.shelf .tile .art {
+  aspect-ratio: auto;
+  height: var(--tile-h);
+}
+
+.shelf .tile.is-square {
+  width: var(--tile-h);
+}
+
+.shelf .tile.wide {
+  width: calc(var(--tile-h) * 16 / 9);
+}
+
+.tile .art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* No artwork: a quiet colour card carrying the title. */
+.fallback {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: flex-end;
+  padding: 10px 11px;
+  background: linear-gradient(155deg, hsl(var(--h, 215) 34% 30%), hsl(calc(var(--h, 215) + 38) 38% 13%));
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.art.noimg img {
+  display: none;
+}
+
+/* The card already carries the title. */
+.art.noimg ~ .cap b,
+.art:not(:has(img)) ~ .cap b {
+  display: none;
+}
+
+.art.noimg .fallback,
+.art:not(:has(img)) .fallback {
+  display: flex;
+}
+
+/* Source dots only where sources are mixed together. */
+.tile .dot {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: none;
+  box-shadow: 0 0 0 2.5px rgba(0, 0, 0, 0.5);
+}
+
+.mixed .tile .dot,
+.results .tile .dot {
+  display: block;
+}
+
+.tile .fav {
+  position: absolute;
+  top: 4px;
+  right: 7px;
+  font-size: 13px;
+  color: #ffd76a;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.cap {
+  display: block;
+  margin-top: 7px;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--dim);
+  transition: color 0.14s;
+}
+
+.cap b,
+.cap i {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  font-style: normal;
+}
+
+.cap i {
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--mute);
+}
+
+/* With a controller the spotlight names the game, so Home tiles go caption-free. */
+.pad [data-screen='home'] .cap {
+  display: none;
+}
+
+.tile.action .art {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: none;
+  text-align: center;
+}
+
+.grid .tile.action .art {
+  aspect-ratio: 1;
+}
+
+.glyph {
+  font-size: 30px;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--text);
+}
+
+.tile.action .art b {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+.tile.focus {
+  z-index: 2;
+  transform: scale(1.08);
+}
+
+.grid .tile.focus {
+  transform: scale(1.05);
+}
+
+.tile.focus .art {
+  outline: 2.5px solid #fff;
+  outline-offset: 3px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
+}
+
+/* The rest of the row steps back so the focused game reads at a glance. */
+.pad .shelf:has(.focus) .tile:not(.focus) .art,
+.pad .grid:has(.focus) .tile:not(.focus) .art {
+  filter: brightness(0.74);
+}
+
+.tile.focus .cap {
+  color: var(--text);
+}
+
+/* Without a controller the focus ring stays out of the way of touch. */
+body:not(.pad) .tile.focus {
+  transform: none;
+}
+
+body:not(.pad) .tile.focus .art {
+  outline: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+body:not(.pad) .tile.action.focus .art {
+  box-shadow: none;
+}
+
+body:not(.pad) .tile.focus .cap {
+  color: var(--dim);
+}
+
+body:not(.pad) .tile:active {
+  transform: scale(0.96);
+}
+
+/* ---------- footer hints ---------- */
+
+#hints {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 8px var(--gutter) max(9px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgba(8, 9, 11, 0.92) 70%);
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#hints span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+#hints kbd {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+body:not(.pad) #hints {
+  display: none;
+}
+
+body:not(.pad) .screen {
+  padding-bottom: max(28px, env(safe-area-inset-bottom));
+}
+
+body:not(.pad) [data-screen='home'] {
+  padding-bottom: max(28px, env(safe-area-inset-bottom));
+}
+
+/* ---------- overlays ---------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) var(--gutter) 44px;
+  background: rgba(8, 9, 11, 0.6);
+  -webkit-backdrop-filter: blur(30px) saturate(1.5);
+  backdrop-filter: blur(30px) saturate(1.5);
+  animation: fade 0.22s ease;
+}
+
+.overlay > * {
+  animation: rise 0.3s var(--ease);
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* The menu steps aside while a sheet is open, so the game art stays in view. */
+#topbar,
+#screens,
+#spot,
+#hints {
+  transition: opacity 0.22s, transform 0.3s var(--ease);
+}
+
+.has-overlay #screens,
+.has-overlay #spot,
+.has-overlay #topbar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.has-overlay #screens {
+  transform: scale(0.97);
+}
+
+.sheet {
+  display: flex;
+  gap: 26px;
+  align-items: center;
+  width: min(100%, 800px);
+  max-height: 100%;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  padding: 8px;
+}
+
+.cover {
+  flex: none;
+  width: clamp(110px, 21vw, 184px);
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.cover.is-square {
+  aspect-ratio: 1;
+}
+
+.cover.src-phone {
+  border-radius: 22.5%;
+}
+
+.cover:not(:has(img)),
+.cover.noimg {
+  display: none;
+}
+
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+}
+
+.info h1 {
+  margin: 0 0 5px;
+  font-size: clamp(24px, 6.6vh, 34px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+}
+
+.facts {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.desc {
+  margin: 8px 0 0;
+  max-width: 60ch;
+  color: var(--dim);
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.btn {
+  padding: 10px 20px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass);
+  font-weight: 600;
+  font-size: 13.5px;
+  white-space: nowrap;
+  transition: transform 0.2s var(--spring), background 0.12s;
+}
+
+.btn.primary {
+  border-color: #fff;
+  background: #fff;
+  color: #0b0c0e;
+  padding-inline: 34px;
+}
+
+.btn.small {
+  padding: 7px 15px;
+  font-size: 12.5px;
+}
+
+.btn.on {
+  border-color: transparent;
+  background: var(--glass-2);
+  box-shadow: inset 0 0 0 1.5px #fff;
+}
+
+.btn.focus,
+.setting.focus {
+  outline: 2.5px solid #fff;
+  outline-offset: 3px;
+}
+
+.btn.focus {
+  transform: scale(1.05);
+}
+
+body:not(.pad) .btn.focus,
+body:not(.pad) .setting.focus,
+body:not(.pad) .key.focus {
+  outline: 0;
+  transform: none;
+}
+
+.method {
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+
+.method h3 {
+  margin: 0 0 -6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+.note {
+  margin: 10px 0 0;
+  max-width: 62ch;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.note b {
+  color: var(--dim);
+  font-weight: 600;
+}
+
+.sheet.settings {
+  width: min(100%, 620px);
+}
+
+.settings .info h1 {
+  margin-bottom: 12px;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 11px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--glass);
+  transition: background 0.12s;
+}
+
+.setting.focus {
+  background: var(--glass-2);
+}
+
+.setting b,
+.setting i {
+  display: block;
+  font-style: normal;
+}
+
+.setting i {
+  margin-top: 1px;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.setting em {
+  flex: none;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--glass-2);
+  font-style: normal;
+  font-weight: 600;
+  font-size: 12.5px;
+}
+
+/* ---------- search ---------- */
+
+.overlay.search {
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 20px;
+}
+
+.pane {
+  min-width: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+
+.pane.keys {
+  flex: 0 0 min(46%, 400px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px;
+}
+
+.pane.results {
+  flex: 1;
+}
+
+.pane.results .grid {
+  padding: 8px 8px 20px;
+  --tile-h: clamp(96px, 27vh, 170px);
+}
+
+.query {
+  width: 100%;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  outline: 0;
+  background: var(--glass);
+  color: var(--text);
+  font: 600 16px/1.2 inherit;
+  font-family: inherit;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.query::placeholder {
+  color: var(--mute);
+  font-weight: 500;
+}
+
+.query::-webkit-search-cancel-button {
+  display: none;
+}
+
+.osk {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  grid-auto-rows: minmax(30px, 1fr);
+  gap: 5px;
+  max-height: 260px;
+}
+
+.key {
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--glass);
+  font-weight: 600;
+  font-size: 14px;
+  text-transform: uppercase;
+  transition: transform 0.16s var(--spring), background 0.1s;
+}
+
+.key.wide6 {
+  grid-column: span 6;
+}
+
+.key.wide2 {
+  grid-column: span 2;
+}
+
+.key.wide6,
+.key.wide2 {
+  font-size: 11.5px;
+  text-transform: none;
+  color: var(--dim);
+}
+
+.key.focus {
+  z-index: 1;
+  background: #fff;
+  color: #0b0c0e;
+  transform: scale(1.1);
+}
+
+.key.wide6.focus {
+  transform: scale(1.03);
+}
+
+body:not(.pad) .key.focus {
+  background: var(--glass);
+  color: inherit;
+}
+
+body:not(.pad) .key:active {
+  background: var(--glass-2);
+}
+
+/* ---------- toast and letter jump ---------- */
+
+#toast {
+  position: fixed;
+  z-index: 9;
+  left: 50%;
+  bottom: max(44px, calc(env(safe-area-inset-bottom) + 34px));
+  max-width: min(86vw, 560px);
+  padding: 10px 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(30, 31, 36, 0.78);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  font-weight: 600;
+  font-size: 13px;
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, 10px);
+  transition: opacity 0.2s, transform 0.3s var(--ease);
+  pointer-events: none;
+}
+
+#toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+#letter {
+  position: fixed;
+  z-index: 7;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: rgba(30, 31, 36, 0.72);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  font-size: 46px;
+  font-weight: 700;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.86);
+  transition: opacity 0.18s, transform 0.26s var(--spring);
+  pointer-events: none;
+}
+
+#letter.on {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+
+/* ---------- reactions ---------- */
+
+.tile.press {
+  animation: press 0.2s ease-out;
+}
+
+@keyframes press {
+  45% {
+    transform: scale(0.97);
+  }
+}
+
+.btn.press,
+.key.press,
+.setting.press {
+  animation: tap 0.16s ease-out;
+}
+
+@keyframes tap {
+  40% {
+    transform: scale(0.93);
+  }
+}
+
+/* Pushing against the end of a row nudges it and springs back. */
+.bump {
+  animation: bump 0.24s cubic-bezier(0.3, 0.6, 0.4, 1);
+}
+
+@keyframes bump {
+  35% {
+    translate: var(--bx, 0) var(--by, 0);
+  }
+}
+
+.screen.enter-right {
+  animation: enter-right 0.3s var(--ease);
+}
+
+.screen.enter-left {
+  animation: enter-left 0.3s var(--ease);
+}
+
+@keyframes enter-right {
+  from {
+    opacity: 0;
+    transform: translateX(46px);
+  }
+}
+
+@keyframes enter-left {
+  from {
+    opacity: 0;
+    transform: translateX(-46px);
+  }
+}
+
+/* ---------- launching: the menu clears and the game art takes over ---------- */
+
+#launch {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 var(--gutter) max(36px, calc(env(safe-area-inset-bottom) + 24px));
+}
+
+.launching #launch {
+  display: flex;
+  animation: spot-in 0.4s var(--ease) backwards;
+}
+
+#launch small {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#launch b {
+  display: block;
+  margin: 2px 0 14px;
+  font-size: clamp(28px, 9vh, 54px);
+  line-height: 1.08;
+  letter-spacing: -0.022em;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.7);
+}
+
+#launch i {
+  display: block;
+  width: min(240px, 50%);
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+#launch i::after {
+  content: '';
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: 2px;
+  background: #fff;
+  animation: loading 1.1s ease-in-out infinite;
+}
+
+@keyframes loading {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.launching #topbar,
+.launching #screens,
+.launching #spot,
+.launching #hints,
+.launching #overlays {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.launching #screens {
+  transform: scale(1.04);
+}
+
+.launching #backdrop {
+  transform: scale(1.07);
+}
+
+/* ---------- held upright (no controller clamp) ---------- */
+
+@media (orientation: portrait) {
+  :root {
+    --tile-h: clamp(128px, 21vh, 200px);
+  }
+
+  [data-screen='home'] {
+    --tile-h: clamp(120px, 19vh, 190px);
+  }
+
+  #topbar {
+    flex-wrap: wrap-reverse;
+    row-gap: 8px;
+  }
+
+  .status {
+    margin-left: auto;
+  }
+
+  .tab {
+    padding-inline: 12px;
+  }
+
+  #tabs kbd {
+    display: none;
+  }
+
+  #spot {
+    height: clamp(74px, 14vh, 128px);
+  }
+
+  #spot h1 {
+    max-width: 100%;
+    font-size: clamp(24px, 4.2vh, 40px);
+  }
+
+  #spot p {
+    max-width: 100%;
+  }
+
+  .sheet {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .overlay.search {
+    flex-direction: column-reverse;
+  }
+
+  .pane.keys {
+    flex: none;
+  }
+
+  .osk {
+    grid-auto-rows: 38px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
