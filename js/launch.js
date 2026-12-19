@@ -15,6 +15,9 @@ const KNOWN_SCHEMES = {
   'org.ppsspp.ppsspp-free': 'ppsspp://',
 };
 
+// Set when the menu runs inside the iPhone app (ios/), which plays cloud games full screen itself.
+export const native = window.webkit?.messageHandlers?.console || null;
+
 export const knownScheme = (game) => KNOWN_SCHEMES[game.bundleId] || null;
 
 const shortcut = (name) => `shortcuts://run-shortcut?name=${encodeURIComponent(name)}`;
@@ -29,7 +32,7 @@ export function phoneMethod(game) {
 export function launchUrl(game) {
   if (game.source === 'xbox') {
     const url = `https://www.xbox.com/play/launch/${game.slug}/${game.pid}`;
-    return state.settings.xboxOpen === 'safari' ? 'x-safari-' + url : url;
+    return !native && state.settings.xboxOpen === 'safari' ? 'x-safari-' + url : url;
   }
   if (game.source === 'ps') {
     return state.settings.psLaunch === 'shortcut' ? shortcut('PS Remote Play') : 'psremoteplay://';
@@ -54,6 +57,11 @@ export function launchNote(game) {
 // Navigates to the launch link. Resolves false if we are still on screen shortly after,
 // which is what a link iOS could not open looks like.
 export function openLink(url) {
+  if (native) {
+    // A cloud game plays on top of the menu; "away" keeps the controller from steering the menu underneath.
+    if (url.startsWith('http')) document.body.classList.add('away');
+    return native.postMessage({ type: 'open', url }).then(Boolean, () => false);
+  }
   return new Promise((resolve) => {
     let left = false;
     const onHide = () => {

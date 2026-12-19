@@ -1,0 +1,56 @@
+name: iPhone app
+
+# Builds an unsigned Console.ipa and publishes it as the "ios-latest" release.
+# It is signed on install (Sideloadly), so no Apple credentials live in this repo.
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate project
+        working-directory: ios
+        run: |
+          sips -s format png -z 1024 1024 ../icons/icon-512.png --out Console/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build
+        working-directory: ios
+        run: |
+          xcodebuild -project Console.xcodeproj -scheme Console -configuration Release \
+            -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tail -n 60
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Package
+        working-directory: ios
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Console.app Payload/
+          zip -qr Console.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Console
+          path: ios/Console.ipa
+
+      - name: Publish
+        working-directory: ios
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ios-latest --yes --cleanup-tag || true
+          gh release create ios-latest Console.ipa --target "$GITHUB_SHA" \
+            --title "Console for iPhone" \
+            --notes "Unsigned build. Install it with Sideloadly."

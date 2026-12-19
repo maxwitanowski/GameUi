@@ -1,0 +1,264 @@
+import GameController
+import UIKit
+import WebKit
+
+/// Shows the menu full screen, and plays cloud games in a second web view on top of it.
+/// Leaving a game destroys that web view, so the stream never keeps running behind the menu.
+final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDelegate,
+    WKScriptMessageHandlerWithReply, UIGestureRecognizerDelegate
+{
+    private let home = URL(string: "https://maxwitanowski.github.io/GameUi/")!
+    private let background = UIColor(red: 0.031, green: 0.035, blue: 0.043, alpha: 1)
+
+    private var menu: WKWebView!
+    private var player: WKWebView?
+    private var poll: Timer?
+    private var comboSince: Date?
+    private let status = UILabel()
+
+    // Xbox only streams to Safari, and only when it thinks it was added to the home screen.
+    private let standaloneScript = """
+    (function () {
+      try { Object.defineProperty(Navigator.prototype, 'standalone', { get: function () { return true; }, configurable: true }); } catch (e) {}
+      try { Object.defineProperty(navigator, 'standalone', { get: function () { return true; }, configurable: true }); } catch (e) {}
+      var mm = window.matchMedia.bind(window);
+      window.matchMedia = function (q) {
+        var r = mm(q);
+        if (/display-mode:\\s*(standalone|fullscreen)/.test(q)) {
+          try { Object.defineProperty(r, 'matches', { get: function () { return true; } }); } catch (e) {}
+        }
+        return r;
+      };
+    })();
+    """
+
+    override var prefersStatusBarHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { true }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .allButUpsideDown }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = background
+
+        let config = WKWebViewConfiguration()
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "console")
+        menu = makeWebView(config)
+        view.addSubview(menu)
+
+        status.textColor = UIColor(white: 1, alpha: 0.6)
+        status.font = .systemFont(ofSize: 15, weight: .medium)
+        status.textAlignment = .center
+        status.numberOfLines = 0
+        status.frame = view.bounds.insetBy(dx: 40, dy: 40)
+        status.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        status.isHidden = true
+        view.addSubview(status)
+
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(controllerConnected(_:)), name: .GCControllerDidConnect, object: nil)
+        GCController.controllers().forEach(claimHomeButton)
+
+        menu.load(URLRequest(url: home))
+    }
+
+    private func makeWebView(_ config: WKWebViewConfiguration) -> WKWebView {
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        let web = WKWebView(frame: view.bounds, configuration: config)
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        web.isOpaque = false
+        web.backgroundColor = background
+        web.scrollView.backgroundColor = background
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.bounces = false
+        web.allowsLinkPreview = false
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        return web
+    }
+
+    // MARK: - Messages from the menu
+
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage,
+        replyHandler: @escaping (Any?, String?) -> Void
+    ) {
+        guard let body = message.body as? [String: Any],
+              body["type"] as? String == "open",
+              let text = body["url"] as? String,
+              let url = URL(string: text)
+        else {
+            replyHandler(false, nil)
+            return
+        }
+        if url.scheme == "https" || url.scheme == "http" {
+            play(url)
+            replyHandler(true, nil)
+        } else {
+            UIApplication.shared.open(url, options: [:]) { opened in replyHandler(opened, nil) }
+        }
+    }
+
+    // MARK: - Playing a cloud game
+
+    private func play(_ url: URL) {
+        closePlayer(notify: false)
+
+        let config = WKWebViewConfiguration()
+        let version = UIDevice.current.systemVersion.split(separator: ".").prefix(2).joined(separator: ".")
+        config.applicationNameForUserAgent = "Version/\(version) Mobile/15E148 Safari/604.1"
+        config.userContentController.addUserScript(
+            WKUserScript(source: standaloneScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+
+        let web = makeWebView(config)
+        web.backgroundColor = .black
+        web.scrollView.backgroundColor = .black
+
+        // Fallback for when no controller is attached: hold three fingers on the screen.
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(heldThreeFingers(_:)))
+        hold.numberOfTouchesRequired = 3
+        hold.minimumPressDuration = 0.8
+        hold.delegate = self
+        web.addGestureRecognizer(hold)
+
+        view.insertSubview(web, aboveSubview: menu)
+        menu.isHidden = true
+        player = web
+        web.load(URLRequest(url: url))
+
+        comboSince = nil
+        poll = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.checkController() }
+    }
+
+    private func closePlayer(notify: Bool = true) {
+        poll?.invalidate()
+        poll = nil
+        guard let web = player else { return }
+        player = nil
+        web.navigationDelegate = nil
+        web.uiDelegate = nil
+        web.stopLoading()
+        web.pauseAllMediaPlayback(completionHandler: nil)
+        web.loadHTMLString("", baseURL: nil)
+        web.removeFromSuperview()
+        menu.isHidden = false
+        if notify {
+            menu.evaluateJavaScript("window.dispatchEvent(new Event('console:return'))", completionHandler: nil)
+        }
+    }
+
+    // The Home button leaves the game. So does holding Menu and View together,
+    // in case iOS keeps the Home button for itself on this controller.
+    private func checkController() {
+        for controller in GCController.controllers() {
+            guard let pad = controller.extendedGamepad else { continue }
+            if pad.buttonHome?.isPressed == true {
+                closePlayer()
+                return
+            }
+            if pad.buttonMenu.isPressed, pad.buttonOptions?.isPressed == true {
+                if let since = comboSince {
+                    if Date().timeIntervalSince(since) >= 0.6 {
+                        closePlayer()
+                        return
+                    }
+                } else {
+                    comboSince = Date()
+                }
+                return
+            }
+        }
+        comboSince = nil
+    }
+
+    private func claimHomeButton(_ controller: GCController) {
+        controller.extendedGamepad?.buttonHome?.preferredSystemGestureState = .disabled
+    }
+
+    @objc private func controllerConnected(_ note: Notification) {
+        if let controller = note.object as? GCController { claimHomeButton(controller) }
+    }
+
+    @objc private func heldThreeFingers(_ gesture: UILongPressGestureRecognizer) {
+        if gesture.state == .began { closePlayer() }
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
+
+    // MARK: - Navigation
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        guard let url = navigationAction.request.url else {
+            decisionHandler(.cancel)
+            return
+        }
+        let web = url.scheme == "https" || url.scheme == "http" || url.scheme == "about" || url.scheme == "blob"
+        if webView === menu {
+            // The menu stays on its own pages; anything else is an app link.
+            if web, navigationAction.targetFrame?.isMainFrame == false || url.host == home.host || url.scheme == "about" {
+                decisionHandler(.allow)
+            } else {
+                decisionHandler(.cancel)
+                UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            }
+        } else {
+            decisionHandler(web ? .allow : .cancel)
+        }
+    }
+
+    // Sign-in pages that ask for a new window open in the same one.
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if navigationAction.targetFrame == nil { webView.load(navigationAction.request) }
+        return nil
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+        initiatedByFrame frame: WKFrameInfo,
+        type: WKMediaCaptureType,
+        decisionHandler: @escaping (WKPermissionDecision) -> Void
+    ) {
+        decisionHandler(.deny)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if webView === menu { status.isHidden = true }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if webView === menu {
+            status.text = "No connection. Trying again…"
+            status.isHidden = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                guard let self = self else { return }
+                self.menu.load(URLRequest(url: self.home))
+            }
+        } else if (error as NSError).code != NSURLErrorCancelled {
+            closePlayer()
+        }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        if webView === menu {
+            menu.load(URLRequest(url: home))
+        } else {
+            closePlayer()
+        }
+    }
+}

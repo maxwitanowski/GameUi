@@ -1,7 +1,7 @@
 import { state, save, markPlayed, toggleIn } from './store.js';
 import { initInput } from './input.js';
 import { focused, setFocus, focusFirst, moveFocus, onFocusChange } from './focus.js';
-import { launchUrl, launchNote, openLink, phoneMethod, knownScheme } from './launch.js';
+import { launchUrl, launchNote, openLink, phoneMethod, knownScheme, native } from './launch.js';
 
 const TABS = [
   { id: 'home', label: 'Home' },
@@ -614,12 +614,12 @@ function settingsHTML() {
           : 'Your Shortcut named "PS Remote Play" (single action: Open App → PS Remote Play).'}</i></span>
         <em>${s.psLaunch === 'scheme' ? 'App link' : 'Shortcut'}</em>
       </button>
-      <button class="setting f" data-act="xboxOpen">
+      ${native ? '' : `<button class="setting f" data-act="xboxOpen">
         <span><b>Game Pass opens in</b><i>${s.xboxOpen === 'inapp'
           ? 'A browser sheet on top of this menu. Close it to come straight back.'
           : 'Safari itself. Use this if the stream will not start in the sheet.'}</i></span>
         <em>${s.xboxOpen === 'inapp' ? 'This app' : 'Safari'}</em>
-      </button>
+      </button>`}
       <button class="setting f" data-act="unhide">
         <span><b>Hidden games</b><i>Bring back everything you have hidden.</i></span>
         <em>${state.hidden.length ? `Unhide ${state.hidden.length}` : 'None'}</em>
@@ -692,6 +692,7 @@ function jumpLetter(dir) {
 }
 
 function onAction(action) {
+  if (document.body.classList.contains('away')) return;
   document.body.classList.add('pad');
   if (document.body.classList.contains('launching')) {
     if (action === 'b') document.body.classList.remove('launching');
@@ -827,12 +828,13 @@ async function boot() {
   });
 
   // Coming back from a game: refresh "Recently played".
-  const refresh = () => {
-    if (document.visibilityState !== 'visible') return;
-    document.body.classList.remove('launching');
+  const refresh = (force) => {
+    if (force !== true && document.visibilityState !== 'visible') return;
+    document.body.classList.remove('launching', 'away');
     if (!overlays.length) renderScreens();
   };
   document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('console:return', () => refresh(true));
   window.addEventListener('pageshow', (e) => e.persisted && refresh());
 
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
