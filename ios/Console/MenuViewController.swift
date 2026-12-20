@@ -57,6 +57,10 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
         NotificationCenter.default.addObserver(
             self, selector: #selector(controllerConnected(_:)), name: .GCControllerDidConnect, object: nil)
         GCController.controllers().forEach(claimHomeButton)
+        // If the controller's Home button belongs to iOS and leaves the app, the game still ends,
+        // so coming back lands on the menu and no stream runs in the background.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(leftApp), name: UIApplication.didEnterBackgroundNotification, object: nil)
 
         menu.load(URLRequest(url: home))
     }
@@ -155,7 +159,9 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
     private func checkController() {
         for controller in GCController.controllers() {
             guard let pad = controller.extendedGamepad else { continue }
-            if pad.buttonHome?.isPressed == true {
+            let homeHeld = pad.buttonHome?.isPressed == true
+                || controller.physicalInputProfile.buttons.contains { $0.key.localizedCaseInsensitiveContains("home") && $0.value.isPressed }
+            if homeHeld {
                 closePlayer()
                 return
             }
@@ -180,6 +186,10 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
     @objc private func controllerConnected(_ note: Notification) {
         if let controller = note.object as? GCController { claimHomeButton(controller) }
+    }
+
+    @objc private func leftApp() {
+        closePlayer()
     }
 
     @objc private func heldThreeFingers(_ gesture: UILongPressGestureRecognizer) {
