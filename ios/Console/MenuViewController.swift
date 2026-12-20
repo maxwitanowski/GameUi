@@ -57,6 +57,8 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
         NotificationCenter.default.addObserver(
             self, selector: #selector(controllerConnected(_:)), name: .GCControllerDidConnect, object: nil)
         GCController.controllers().forEach(claimHomeButton)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         // If the controller's Home button belongs to iOS and leaves the app, the game still ends,
         // so coming back lands on the menu and no stream runs in the background.
         NotificationCenter.default.addObserver(
@@ -158,6 +160,7 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
     // in case iOS keeps the Home button for itself on this controller.
     private func checkController() {
         for controller in GCController.controllers() {
+            claimHomeButton(controller)
             guard let pad = controller.extendedGamepad else { continue }
             let homeHeld = pad.buttonHome?.isPressed == true
                 || controller.physicalInputProfile.buttons.contains { $0.key.localizedCaseInsensitiveContains("home") && $0.value.isPressed }
@@ -181,11 +184,22 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
     }
 
     private func claimHomeButton(_ controller: GCController) {
-        controller.extendedGamepad?.buttonHome?.preferredSystemGestureState = .disabled
+        // iOS opens its Games overlay from Home (and sometimes other buttons) unless the app claims them.
+        for element in controller.physicalInputProfile.allElements
+        where element.isBoundToSystemGesture && element.preferredSystemGestureState != .disabled {
+            element.preferredSystemGestureState = .disabled
+        }
+        if let home = controller.extendedGamepad?.buttonHome, home.preferredSystemGestureState != .disabled {
+            home.preferredSystemGestureState = .disabled
+        }
     }
 
     @objc private func controllerConnected(_ note: Notification) {
         if let controller = note.object as? GCController { claimHomeButton(controller) }
+    }
+
+    @objc private func becameActive() {
+        GCController.controllers().forEach(claimHomeButton)
     }
 
     @objc private func leftApp() {
