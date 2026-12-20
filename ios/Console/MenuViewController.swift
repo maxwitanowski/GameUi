@@ -171,21 +171,24 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
         }
     }
 
-    // The Home button leaves the game, or takes the menu back to its Home tab (the menu also
-    // quits a retro game on it). In a cloud game, holding Menu and View together leaves too,
-    // in case iOS keeps the Home button for itself on this controller.
+    // The Home button leaves the game, or takes the menu back to its Home tab. iOS can keep
+    // Home for itself, so in a cloud game the capture button, or holding both sticks in, or
+    // holding Menu and View together, leaves too.
     private func checkController() {
         var homeHeldNow = false
         for controller in GCController.controllers() {
             claimHomeButton(controller)
             guard let pad = controller.extendedGamepad else { continue }
+            let buttons = controller.physicalInputProfile.buttons
             let homeHeld = pad.buttonHome?.isPressed == true
-                || controller.physicalInputProfile.buttons.contains { $0.key.localizedCaseInsensitiveContains("home") && $0.value.isPressed }
+                || buttons.contains { $0.key.localizedCaseInsensitiveContains("home") && $0.value.isPressed }
+                || (player != nil && buttons.contains { $0.key.localizedCaseInsensitiveContains("share") && $0.value.isPressed })
             if homeHeld {
                 homeHeldNow = true
                 continue
             }
-            if player != nil, pad.buttonMenu.isPressed, pad.buttonOptions?.isPressed == true {
+            let sticks = pad.leftThumbstickButton?.isPressed == true && pad.rightThumbstickButton?.isPressed == true
+            if player != nil, sticks || (pad.buttonMenu.isPressed && pad.buttonOptions?.isPressed == true) {
                 if let since = comboSince {
                     if Date().timeIntervalSince(since) >= 0.6 {
                         closePlayer()
