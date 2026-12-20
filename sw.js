@@ -1,8 +1,13 @@
 // Keeps the menu itself available offline. Network first, so a new deploy or sync shows up straight away.
-const CACHE = 'console-menu-v2';
+const CACHE = 'console-menu-v3';
+const EMULATOR = 'console-emulator-4.2.3';
 const SHELL = [
   './',
   'index.html',
+  'play.html',
+  'js/retro.js',
+  'js/romdb.js',
+  'js/play.js',
   'styles.css',
   'manifest.webmanifest',
   'js/main.js',
@@ -23,14 +28,28 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== EMULATOR).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.method !== 'GET') return;
+  // The emulator for the Retro section is versioned and never changes: keep it once fetched, so it works offline.
+  if (url.hostname === 'cdn.emulatorjs.org') {
+    e.respondWith(
+      caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
+        if (res.ok || res.type === 'opaque') {
+          const copy = res.clone();
+          caches.open(EMULATOR).then((c) => c.put(e.request, copy));
+        }
+        return res;
+      }))
+    );
+    return;
+  }
+  if (url.origin !== location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {

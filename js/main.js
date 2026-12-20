@@ -2,27 +2,31 @@ import { state, save, markPlayed, toggleIn } from './store.js';
 import { initInput } from './input.js';
 import { focused, setFocus, focusFirst, moveFocus, onFocusChange } from './focus.js';
 import { launchUrl, launchNote, openLink, phoneMethod, knownScheme, native } from './launch.js';
+import * as retro from './retro.js';
 
 const TABS = [
   { id: 'home', label: 'Home' },
   { id: 'phone', label: 'On iPhone' },
   { id: 'ps', label: 'PlayStation' },
   { id: 'xbox', label: 'Game Pass' },
+  { id: 'retro', label: 'Retro' },
 ];
 const SOURCE = {
   phone: { name: 'On this iPhone', host: 'Installed on iPhone' },
   ps: { name: 'PlayStation', host: 'Streams from your PlayStation' },
   xbox: { name: 'Game Pass', host: 'Xbox Cloud Gaming' },
+  retro: { name: 'Retro', host: 'Runs on this iPhone' },
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const lib = { phone: [], ps: [], xbox: [] };
+const lib = { phone: [], ps: [], xbox: [], retro: [] };
 const byId = new Map();
 const synced = { ps: null, xbox: null };
 let tab = 'home';
+let retroSys = null; // the system open on the Retro tab, or null for the list of systems
 const lastFocus = {}; // tab -> focus key
 const overlays = []; // { kind, el, returnKey, onClose }
 
@@ -30,6 +34,7 @@ const overlays = []; // { kind, el, returnKey, onClose }
 
 function index() {
   lib.phone = state.phone.map((g) => ({ ...g, source: 'phone' }));
+  lib.retro = retro.retroGames();
   byId.clear();
   for (const list of Object.values(lib)) for (const g of list) byId.set(g.id, g);
 }
@@ -164,6 +169,14 @@ function renderHome() {
       (xbox.length ? actionTile('tab', '›', `All ${xbox.length}`, ' data-tab="xbox"') : '')
   );
 
+  const old = shown(lib.retro).sort((a, b) => b.added - a.added);
+  html += shelf(
+    SOURCE.retro.name,
+    old.length ? `Emulated · ${old.length} on this iPhone` : 'Emulated on this iPhone',
+    old.slice(0, 14).map((g) => tileHTML(g)).join('') +
+      actionTile('tab', '›', old.length ? 'All systems' : 'Set up', ' data-tab="retro"')
+  );
+
   $('[data-screen="home"]').innerHTML = html;
 }
 
@@ -201,11 +214,89 @@ function renderXbox() {
     `<div class="grid">${games.map((g) => tileHTML(g)).join('')}</div>`;
 }
 
+function renderSystems() {
+  const count = (s) => lib.retro.filter((g) => g.system === s.id).length;
+  // Systems that have games come first, like a handheld that only lists what is on the card.
+  const systems = [...retro.SYSTEMS].sort((a, b) => !count(a) - !count(b));
+  const card = (s, n) =>
+    `<button class="tile f is-square sys${n ? '' : ' none'}" data-action="retro-sys" data-sys="${s.id}" data-label="${esc(s.name)}">
+      <span class="art" style="--h:${hue(s.name)}"><span class="plate"><b>${esc(s.short)}</b><i>${esc(s.maker)} · ${s.year}</i></span></span>
+      <span class="cap"><b>${esc(s.name)}</b><i>${n ? `${n} game${n === 1 ? '' : 's'}` : 'Empty'}</i></span>
+    </button>`;
+  return pageHead(SOURCE.retro.name, lib.retro.length
+      ? `${lib.retro.length} game${lib.retro.length === 1 ? '' : 's'} · emulated on this iPhone, no streaming`
+      : 'Emulated on this iPhone. Add game files you own from the Files app; they stay on this phone.') +
+    `<div class="grid">${actionTile('add-rom', '+', 'Add games')}${systems.map((s) => card(s, count(s))).join('')}</div>`;
+}
+
+function renderRetro() {
+  const sys = retro.system(retroSys);
+  if (!sys) {
+    retroSys = null;
+    $('[data-screen="retro"]').innerHTML = renderSystems();
+    return;
+  }
+  const games = shown(lib.retro).filter((g) => g.system === sys.id).sort(byTitle);
+  $('[data-screen="retro"]').innerHTML =
+    pageHead(sys.name, games.length
+      ? `${games.length} game${games.length === 1 ? '' : 's'} · ${esc(sys.maker)} ${sys.year}`
+      : `No games yet. Any file you add here is treated as a ${esc(sys.name)} game.`) +
+    `<div class="grid">${actionTile('retro-back', '‹', 'All systems')}${actionTile('add-rom', '+', 'Add games')}${games
+      .map((g) => tileHTML(g))
+      .join('')}</div>`;
+}
+
+function openSystem(id) {
+  const from = retroSys;
+  retroSys = id;
+  renderRetro();
+  screenEl('retro').scrollTop = 0;
+  const el = id ? null : findByKey(screenEl('retro'), { action: 'retro-sys', sys: from });
+  if (el) setFocus(el, { instant: true });
+  else focusFirst(screenEl('retro'), { instant: true });
+}
+
+function addRoms() {
+  // iOS opens Files only from a finger tap, never from a controller button.
+  if (document.body.classList.contains('pad')) toast('If Files does not open, tap "Add games" with your finger.', 4500);
+  retro.pickFiles(async (files) => {
+    toast(`Adding ${files.length} file${files.length === 1 ? '' : 's'}…`, 60000);
+    const { added, skipped } = await retro.addFiles(files, retroSys);
+    index();
+    renderScreens();
+    toast(skipped.length
+      ? `${added} added, ${skipped.length} not recognised. Open the system first, then add those files there.`
+      : `${added} game${added === 1 ? '' : 's'} added`, skipped.length ? 6000 : 2600);
+  });
+}
+
+// The tab bar shows four sections at a time; the rest scroll in from the side.
 function renderTabs() {
   $('#tabs').innerHTML =
     `<kbd>LB</kbd><div class="seg">` +
-    TABS.map((t) => `<button class="tab${t.id === tab ? ' on' : ''}" data-tab="${t.id}">${t.label}</button>`).join('') +
+    TABS.map((t) => `<button class="tab" data-tab="${t.id}">${t.label}</button>`).join('') +
     `</div><kbd>RB</kbd>`;
+  const seg = $('.seg');
+  const edges = () => {
+    seg.classList.toggle('more-left', seg.scrollLeft > 2);
+    seg.classList.toggle('more-right', seg.scrollLeft + seg.clientWidth < seg.scrollWidth - 2);
+  };
+  seg.addEventListener('scroll', edges, { passive: true });
+  window.addEventListener('resize', edges);
+  markTab(true);
+  edges();
+}
+
+function markTab(instant = false) {
+  const seg = $('.seg');
+  for (const el of seg.children) el.classList.toggle('on', el.dataset.tab === tab);
+  const on = $('.tab.on', seg);
+  if (!on) return;
+  const inset = seg.children[0].offsetLeft;
+  let x = seg.scrollLeft;
+  if (on.offsetLeft - inset < x) x = on.offsetLeft - inset;
+  else if (on.offsetLeft + on.offsetWidth + inset > x + seg.clientWidth) x = on.offsetLeft + on.offsetWidth + inset - seg.clientWidth;
+  if (x !== seg.scrollLeft) seg.scrollTo({ left: x, behavior: instant ? 'auto' : 'smooth' });
 }
 
 const hint = (glyph, label) => `<span><kbd>${glyph}</kbd>${label}</span>`;
@@ -226,7 +317,7 @@ function renderHints() {
       (tab !== 'home' && screenEl().querySelectorAll('.tile[data-id]').length > 24 ? hint('LT RT', 'Jump A-Z') : '') +
       hint('Y', 'Search') +
       hint('☰', 'Settings') +
-      (tab !== 'home' ? hint('B', 'Home') : '');
+      (tab !== 'home' ? hint('B', tab === 'retro' && retroSys ? 'Systems' : 'Home') : '');
   }
   $('#hints').innerHTML = html;
 }
@@ -235,12 +326,13 @@ const screenEl = (id = tab) => $(`[data-screen="${id}"]`);
 const scope = () => overlays.at(-1)?.el || screenEl();
 
 const focusKey = (el) =>
-  !el ? null : el.dataset.id ? { id: el.dataset.id } : el.dataset.action ? { action: el.dataset.action, tab: el.dataset.tab } : null;
+  !el ? null : el.dataset.id ? { id: el.dataset.id }
+    : el.dataset.action ? { action: el.dataset.action, tab: el.dataset.tab, sys: el.dataset.sys } : null;
 
 function findByKey(root, key) {
   if (!key) return null;
   if (key.id) return root.querySelector(`.f[data-id="${CSS.escape(key.id)}"]`);
-  return [...root.querySelectorAll(`.f[data-action="${key.action}"]`)].find((el) => el.dataset.tab === key.tab) || null;
+  return [...root.querySelectorAll(`.f[data-action="${key.action}"]`)].find((el) => el.dataset.tab === key.tab && el.dataset.sys === key.sys) || null;
 }
 
 function renderScreens() {
@@ -249,6 +341,7 @@ function renderScreens() {
   renderPhone();
   renderPs();
   renderXbox();
+  renderRetro();
   if (!overlays.length) {
     const el = findByKey(screenEl(), key);
     if (el) setFocus(el, { instant: true });
@@ -275,7 +368,7 @@ function show(next, key) {
     s.classList.remove('enter-left', 'enter-right');
   }
   if (step) react(screenEl(), step > 0 ? 'enter-right' : 'enter-left');
-  renderTabs();
+  markTab();
   const el = findByKey(screenEl(), key || lastFocus[tab]);
   if (el) setFocus(el, { instant: true });
   else {
@@ -359,6 +452,7 @@ async function launch(g) {
   $('#launch').innerHTML = `<small>${esc(launchNote(g))}</small><b>${esc(g.title)}</b><i></i>`;
   document.body.classList.add('launching');
   await new Promise((r) => setTimeout(r, 500));
+  if (g.source === 'retro') return playRetro(g);
   const opened = await openLink(launchUrl(g));
   if (opened) return; // cleared when the menu comes back on screen
   document.body.classList.remove('launching');
@@ -369,6 +463,15 @@ async function launch(g) {
   } else if (g.source === 'phone') {
     toast(`Could not open ${g.title}. Press X on it to change how it launches.`, 6000);
   }
+}
+
+// Retro games play in a frame over the menu; "away" keeps the controller off the menu underneath.
+function playRetro(g) {
+  document.body.classList.add('away');
+  retro.play(g, () => {
+    document.body.classList.remove('launching', 'away');
+    if (!overlays.length) renderScreens();
+  });
 }
 
 function openRemotePlay() {
@@ -445,7 +548,7 @@ function detailsHTML(g) {
       <div class="btns">
         <button class="btn primary f" data-act="play" data-autofocus>▶ Play</button>
         <button class="btn f" data-act="fav">${isFav ? '★ Favourited' : '☆ Favourite'}</button>
-        <button class="btn f" data-act="${g.source === 'phone' ? 'remove' : 'hide'}">${g.source === 'phone' ? 'Remove' : 'Hide'}</button>
+        <button class="btn f" data-act="${g.source === 'xbox' || g.source === 'ps' ? 'hide' : 'remove'}">${g.source === 'xbox' || g.source === 'ps' ? 'Hide' : 'Remove'}</button>
       </div>
       ${g.source === 'phone' ? `<div class="method">
         <h3>Opens with</h3>
@@ -482,6 +585,7 @@ function detailsAct(o, el) {
     closeOverlay();
     toast(`${g.title} hidden. Bring it back from Settings.`);
   } else if (act === 'remove') {
+    if (g.source === 'retro') retro.removeGame(g.id);
     state.phone = state.phone.filter((p) => p.id !== g.id);
     delete state.recents[g.id];
     state.favs = state.favs.filter((id) => id !== g.id);
@@ -537,7 +641,7 @@ function runSearch(o) {
   const q = o.input.value.trim().toLowerCase();
   const grid = $('.results .grid', o.el);
   if (o.mode === 'library') {
-    const all = shown([...lib.phone, ...lib.ps, ...lib.xbox]);
+    const all = shown([...lib.phone, ...lib.ps, ...lib.xbox, ...lib.retro]);
     const hits = q ? all.filter((g) => g.title.toLowerCase().includes(q)) : recentGames();
     hits.sort((a, b) => (q ? a.title.toLowerCase().indexOf(q) - b.title.toLowerCase().indexOf(q) : 0));
     grid.innerHTML = hits.length
@@ -654,6 +758,9 @@ function activate(el) {
   if (action === 'add-phone') return openSearch('appstore');
   if (action === 'open-remote-play') return openRemotePlay();
   if (action === 'tab') return show(el.dataset.tab);
+  if (action === 'retro-sys') return openSystem(el.dataset.sys);
+  if (action === 'retro-back') return openSystem(null);
+  if (action === 'add-rom') return addRoms();
   const g = byId.get(el.dataset.id);
   if (g) launch(g);
 }
@@ -730,7 +837,8 @@ function onAction(action) {
   }
 
   if (action === 'b') {
-    if (tab !== 'home') show('home');
+    if (tab === 'retro' && retroSys) openSystem(null);
+    else if (tab !== 'home') show('home');
     else {
       screenEl().scrollTo({ top: 0, behavior: 'smooth' });
       focusFirst(screenEl());
@@ -796,6 +904,10 @@ function initTouch() {
   document.addEventListener('error', (e) => {
     if (e.target.tagName === 'IMG') e.target.closest('.art, .cover')?.classList.add('noimg');
   }, true);
+  // Retro box art is looked up by file name and may not exist, so the title card shows until it arrives.
+  document.addEventListener('load', (e) => {
+    if (e.target.tagName === 'IMG') e.target.closest('.art')?.classList.add('loaded');
+  }, true);
 }
 
 /* ---------- boot ---------- */
@@ -829,12 +941,19 @@ async function boot() {
 
   // Coming back from a game: refresh "Recently played".
   const refresh = (force) => {
-    if (force !== true && document.visibilityState !== 'visible') return;
+    if (retro.playing() || (force !== true && document.visibilityState !== 'visible')) return;
     document.body.classList.remove('launching', 'away');
     if (!overlays.length) renderScreens();
   };
   document.addEventListener('visibilitychange', refresh);
   window.addEventListener('console:return', () => refresh(true));
+  // The iPhone app passes on the controller's Home button.
+  window.addEventListener('console:home', () => {
+    if (retro.playing()) return retro.stop();
+    if (document.body.classList.contains('away')) return;
+    while (overlays.length) closeOverlay();
+    show('home');
+  });
   window.addEventListener('pageshow', (e) => e.persisted && refresh());
 
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});

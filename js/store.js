@@ -3,6 +3,7 @@ const KEY = 'console-menu.v1';
 
 const defaults = () => ({
   phone: [], // games added from the App Store search
+  retro: [], // emulated games added from Files; the files themselves are in IndexedDB (romdb.js)
   recents: {}, // game id -> last launched (ms)
   favs: [],
   hidden: [],

@@ -14,6 +14,7 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
     private var player: WKWebView?
     private var poll: Timer?
     private var comboSince: Date?
+    private var homeDown = false
     private let status = UILabel()
 
     // Xbox only streams to Safari, and only when it thinks it was added to the home screen.
@@ -64,6 +65,7 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
         NotificationCenter.default.addObserver(
             self, selector: #selector(leftApp), name: UIApplication.didEnterBackgroundNotification, object: nil)
 
+        poll = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.checkController() }
         menu.load(URLRequest(url: home))
     }
 
@@ -136,12 +138,9 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
         web.load(URLRequest(url: url))
 
         comboSince = nil
-        poll = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.checkController() }
     }
 
     private func closePlayer(notify: Bool = true) {
-        poll?.invalidate()
-        poll = nil
         guard let web = player else { return }
         player = nil
         web.navigationDelegate = nil
@@ -156,19 +155,21 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
         }
     }
 
-    // The Home button leaves the game. So does holding Menu and View together,
+    // The Home button leaves the game, or takes the menu back to its Home tab (the menu also
+    // quits a retro game on it). In a cloud game, holding Menu and View together leaves too,
     // in case iOS keeps the Home button for itself on this controller.
     private func checkController() {
+        var homeHeldNow = false
         for controller in GCController.controllers() {
             claimHomeButton(controller)
             guard let pad = controller.extendedGamepad else { continue }
             let homeHeld = pad.buttonHome?.isPressed == true
                 || controller.physicalInputProfile.buttons.contains { $0.key.localizedCaseInsensitiveContains("home") && $0.value.isPressed }
             if homeHeld {
-                closePlayer()
-                return
+                homeHeldNow = true
+                continue
             }
-            if pad.buttonMenu.isPressed, pad.buttonOptions?.isPressed == true {
+            if player != nil, pad.buttonMenu.isPressed, pad.buttonOptions?.isPressed == true {
                 if let since = comboSince {
                     if Date().timeIntervalSince(since) >= 0.6 {
                         closePlayer()
@@ -181,6 +182,14 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
             }
         }
         comboSince = nil
+        if homeHeldNow, !homeDown {
+            if player != nil {
+                closePlayer()
+            } else {
+                menu.evaluateJavaScript("window.dispatchEvent(new Event('console:home'))", completionHandler: nil)
+            }
+        }
+        homeDown = homeHeldNow
     }
 
     private func claimHomeButton(_ controller: GCController) {

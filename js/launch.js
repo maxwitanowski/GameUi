@@ -50,6 +50,7 @@ export function launchUrl(game) {
 export function launchNote(game) {
   if (game.source === 'xbox') return `Starting ${game.title} on Xbox Cloud Gaming`;
   if (game.source === 'ps') return `Opening PS Remote Play — pick ${game.title} on your console`;
+  if (game.source === 'retro') return `${game.platform} · hold Select + Start to quit`;
   if (phoneMethod(game) === 'store') return `Opening ${game.title} in the App Store — tap Open`;
   return `Opening ${game.title}`;
 }
