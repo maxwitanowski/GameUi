@@ -114,6 +114,8 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
         let web = makeWebView(config)
         web.backgroundColor = .black
         web.scrollView.backgroundColor = .black
+        // Sign-in can wander off to a terms page; swiping from the left edge goes back.
+        web.allowsBackForwardNavigationGestures = true
 
         // Fallback for when no controller is attached: hold three fingers on the screen.
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(heldThreeFingers(_:)))
