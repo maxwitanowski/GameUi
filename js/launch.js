@@ -35,7 +35,7 @@ export function launchUrl(game) {
     return !native && state.settings.xboxOpen === 'safari' ? 'x-safari-' + url : url;
   }
   if (game.source === 'ps') {
-    return state.settings.psLaunch === 'shortcut' ? shortcut('PS Remote Play') : 'psremoteplay://';
+    return state.settings.psLaunch === 'shortcut' ? shortcut('PS Remote Play') : 'com.playstation.remoteplay.sceappcall://';
   }
   switch (phoneMethod(game)) {
     case 'scheme':
