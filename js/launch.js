@@ -33,8 +33,8 @@ export function launchUrl(game) {
   if (game.source === 'xbox') {
     const url = `https://www.xbox.com/play/launch/${game.slug}/${game.pid}`;
     if (native) return url;
-    // webapp:// asks iOS for the Xbox Cloud Gaming icon the user added to the Home Screen.
-    if (state.settings.xboxOpen === 'webapp') return url.replace('https://', 'webapp://');
+    // iOS has no link into a Home Screen web app (webapp:// is rejected), but a Shortcut can open one.
+    if (state.settings.xboxOpen === 'shortcut') return shortcut('Xbox');
     return state.settings.xboxOpen === 'safari' ? 'x-safari-' + url : url;
   }
   if (game.source === 'ps') {
