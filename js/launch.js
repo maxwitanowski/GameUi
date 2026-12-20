@@ -32,10 +32,7 @@ export function phoneMethod(game) {
 export function launchUrl(game) {
   if (game.source === 'xbox') {
     const url = `https://www.xbox.com/play/launch/${game.slug}/${game.pid}`;
-    if (native) return url;
-    // iOS has no link into a Home Screen web app (webapp:// is rejected), but a Shortcut can open one.
-    if (state.settings.xboxOpen === 'shortcut') return shortcut('Xbox');
-    return state.settings.xboxOpen === 'safari' ? 'x-safari-' + url : url;
+    return !native && state.settings.xboxOpen === 'safari' ? 'x-safari-' + url : url;
   }
   if (game.source === 'ps') {
     return state.settings.psLaunch === 'shortcut' ? shortcut('PS Remote Play') : 'com.playstation.remoteplay.sceappcall://';

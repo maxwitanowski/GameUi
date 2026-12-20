@@ -366,10 +366,6 @@ async function launch(g) {
     toast(state.settings.psLaunch === 'scheme'
       ? 'PS Remote Play did not open. In Settings (☰) switch PlayStation to "Shortcut".'
       : 'Shortcut "PS Remote Play" not found. Create it in Shortcuts: Open App → PS Remote Play.', 6000);
-  } else if (g.source === 'xbox') {
-    toast(state.settings.xboxOpen === 'shortcut'
-      ? 'Shortcut "Xbox" not found. Create it in Shortcuts: Open App, Xbox Cloud Gaming.'
-      : 'Xbox did not open. In Settings, change "Game Pass opens in".', 6000);
   } else if (g.source === 'phone') {
     toast(`Could not open ${g.title}. Press X on it to change how it launches.`, 6000);
   }
@@ -619,12 +615,10 @@ function settingsHTML() {
         <em>${s.psLaunch === 'scheme' ? 'App link' : 'Shortcut'}</em>
       </button>
       ${native ? '' : `<button class="setting f" data-act="xboxOpen">
-        <span><b>Game Pass opens in</b><i>${{
-          inapp: 'A browser sheet on top of this menu. Close it to come straight back.',
-          safari: 'Safari itself. Use this if the stream will not start in the sheet.',
-          shortcut: 'Your Shortcut named "Xbox" (single action: Open App, Xbox Cloud Gaming). Full screen, but you pick the game there.',
-        }[s.xboxOpen]}</i></span>
-        <em>${{ inapp: 'This app', safari: 'Safari', shortcut: 'Shortcut' }[s.xboxOpen]}</em>
+        <span><b>Game Pass opens in</b><i>${s.xboxOpen === 'inapp'
+          ? 'A browser sheet on top of this menu. Close it to come straight back.'
+          : 'Safari itself. Use this if the stream will not start in the sheet.'}</i></span>
+        <em>${s.xboxOpen === 'inapp' ? 'This app' : 'Safari'}</em>
       </button>`}
       <button class="setting f" data-act="unhide">
         <span><b>Hidden games</b><i>Bring back everything you have hidden.</i></span>
@@ -639,7 +633,7 @@ function settingsHTML() {
 function settingsAct(o, el) {
   const act = el.dataset.act;
   if (act === 'psLaunch') state.settings.psLaunch = state.settings.psLaunch === 'scheme' ? 'shortcut' : 'scheme';
-  else if (act === 'xboxOpen') state.settings.xboxOpen = { inapp: 'safari', safari: 'shortcut', shortcut: 'inapp' }[state.settings.xboxOpen] || 'inapp';
+  else if (act === 'xboxOpen') state.settings.xboxOpen = state.settings.xboxOpen === 'inapp' ? 'safari' : 'inapp';
   else if (act === 'unhide') state.hidden = [];
   save();
   o.el.innerHTML = settingsHTML();
@@ -817,7 +811,6 @@ async function boot() {
     renderHints();
   });
 
-  if (!['inapp', 'safari', 'shortcut'].includes(state.settings.xboxOpen)) state.settings.xboxOpen = 'inapp';
   await loadData();
   renderScreens();
   const want = new URLSearchParams(location.search).get('tab');

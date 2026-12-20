@@ -8,7 +8,7 @@ const defaults = () => ({
   hidden: [],
   settings: {
     psLaunch: 'scheme', // 'scheme' (the app's own link) | 'shortcut' (Shortcut named "PS Remote Play")
-    xboxOpen: 'inapp', // 'inapp' | 'safari' | 'shortcut'
+    xboxOpen: 'inapp', // 'inapp' | 'safari'
   },
 });
 
