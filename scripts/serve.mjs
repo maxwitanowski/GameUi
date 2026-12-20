@@ -18,7 +18,7 @@ const TYPES = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
 };
-const PUBLIC = ['index.html', 'play.html', 'styles.css', 'sw.js', 'manifest.webmanifest', 'js', 'data', 'icons'];
+const PUBLIC = ['index.html', 'styles.css', 'sw.js', 'manifest.webmanifest', 'js', 'data', 'icons'];
 
 createServer(async (req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
