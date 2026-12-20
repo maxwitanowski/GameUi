@@ -620,6 +620,10 @@ function settingsHTML() {
           : 'Safari itself. Use this if the stream will not start in the sheet.'}</i></span>
         <em>${s.xboxOpen === 'inapp' ? 'This app' : 'Safari'}</em>
       </button>`}
+      ${native ? `<button class="setting f" data-act="homeButton">
+        <span><b>Controller Home button</b><i>If Home opens Apple Games, set the in-app action to Off or Let the app decide.</i></span>
+        <em>iOS Settings</em>
+      </button>` : ''}
       <button class="setting f" data-act="unhide">
         <span><b>Hidden games</b><i>Bring back everything you have hidden.</i></span>
         <em>${state.hidden.length ? `Unhide ${state.hidden.length}` : 'None'}</em>
@@ -632,6 +636,12 @@ function settingsHTML() {
 
 function settingsAct(o, el) {
   const act = el.dataset.act;
+  if (act === 'homeButton') {
+    native.postMessage({ type: 'homeSettings' }).then(Boolean, () => false).then((opened) => {
+      if (!opened) toast('Open Settings, General, Game Controller, then the Home button options');
+    });
+    return;
+  }
   if (act === 'psLaunch') state.settings.psLaunch = state.settings.psLaunch === 'scheme' ? 'shortcut' : 'scheme';
   else if (act === 'xboxOpen') state.settings.xboxOpen = state.settings.xboxOpen === 'inapp' ? 'safari' : 'inapp';
   else if (act === 'unhide') state.hidden = [];

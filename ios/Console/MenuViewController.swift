@@ -92,7 +92,12 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
         didReceive message: WKScriptMessage,
         replyHandler: @escaping (Any?, String?) -> Void
     ) {
-        guard let body = message.body as? [String: Any],
+        let body = message.body as? [String: Any]
+        if body?["type"] as? String == "homeSettings" {
+            replyHandler(openHomeButtonSettings(), nil)
+            return
+        }
+        guard let body,
               body["type"] as? String == "open",
               let text = body["url"] as? String,
               let url = URL(string: text)
@@ -106,6 +111,17 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
         } else {
             UIApplication.shared.open(url, options: [:]) { opened in replyHandler(opened, nil) }
         }
+    }
+
+    // Opens the iOS setting for what the controller's Home button does inside an app (iOS 27).
+    // Looked up by name, so the app still builds against an older SDK.
+    private func openHomeButtonSettings() -> Bool {
+        guard let type = NSClassFromString("GCControllerHomeButtonSettingsManager") as? NSObject.Type else { return false }
+        let manager = type.init()
+        let selector = NSSelectorFromString("openControllerHomeButtonSettingsForActivity:error:")
+        guard manager.responds(to: selector), let imp = manager.method(for: selector) else { return false }
+        typealias Open = @convention(c) (AnyObject, Selector, Int, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Bool
+        return unsafeBitCast(imp, to: Open.self)(manager, selector, 0, nil)
     }
 
     // MARK: - Playing a cloud game
