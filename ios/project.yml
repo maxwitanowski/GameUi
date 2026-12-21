@@ -24,6 +24,8 @@ targets:
           - UIInterfaceOrientationPortrait
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         LSApplicationCategoryType: public.app-category.games
         GCSupportsControllerUserInteraction: true
         GCSupportedGameControllers:

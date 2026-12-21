@@ -1326,3 +1326,6 @@ body:not(.pad) .key:active {
     scroll-behavior: auto !important;
   }
 }
+
+/* Box art from other systems comes in every proportion, so it is shown whole. */
+.tile.boxed .art img, .cover.boxed img { object-fit: contain; }

@@ -29,7 +29,9 @@ const overlays = []; // { kind, el, returnKey, onClose }
 /* ---------- library ---------- */
 
 function index() {
-  lib.phone = state.phone.map((g) => ({ ...g, source: 'phone' }));
+  // The iPhone app hands over games listed in a file kept on the phone (emulator games, say).
+  const local = (window.consoleLocalGames || []).map((g) => ({ ...g, source: 'phone', local: true }));
+  lib.phone = [...state.phone.map((g) => ({ ...g, source: 'phone' })), ...local];
   byId.clear();
   for (const list of Object.values(lib)) for (const g of list) byId.set(g.id, g);
 }
@@ -110,7 +112,7 @@ function tileHTML(g, { wide = false, sub = '' } = {}) {
   const shape = wide ? 'hero' : g.shape || 'square';
   const src =
     shape === 'hero' ? sized(g.hero, 880, 495) : sized(g.art, 360, shape === 'poster' ? 540 : 360);
-  return `<button class="tile f is-${shape} src-${g.source}${wide ? ' wide' : ''}" data-id="${esc(g.id)}">
+  return `<button class="tile f is-${shape} src-${g.source}${g.local ? ' boxed' : ''}${wide ? ' wide' : ''}" data-id="${esc(g.id)}">
     <span class="art" style="--h:${hue(g.title)}">${src ? `<img loading="lazy" decoding="async" src="${esc(src)}" alt="">` : ''}<span class="fallback">${esc(g.title)}</span></span>
     <span class="dot ${g.source}"></span>${state.favs.includes(g.id) ? '<span class="fav">★</span>' : ''}
     <span class="cap"><b>${esc(g.title)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}</span>
@@ -177,7 +179,7 @@ function renderPhone() {
     pageHead(SOURCE.phone.name, games.length
       ? `${games.length} game${games.length === 1 ? '' : 's'} · opens the app on this phone`
       : 'iOS does not let a web page see what is installed, so add your games once with the + tile. Art comes from the App Store.') +
-    `<div class="grid">${actionTile('add-phone', '+', 'Add a game')}${games.map((g) => tileHTML(g)).join('')}</div>`;
+    `<div class="grid">${actionTile('add-phone', '+', 'Add a game')}${games.map((g) => tileHTML(g, { sub: g.platform || '' })).join('')}</div>`;
 }
 
 function renderPs() {
@@ -436,8 +438,9 @@ function detailsHTML(g) {
     .filter(Boolean).map(esc).join(' · ');
   const art = sized(g.art, 480, g.shape === 'poster' ? 720 : 480);
   const mode = g.launch?.mode || 'auto';
+  const mine = g.source === 'phone' && !g.local; // added here, so it can be removed or re-linked here
   return `<div class="sheet">
-    <div class="cover is-${g.shape || 'square'} src-${g.source}">${art ? `<img src="${esc(art)}" alt="">` : ''}</div>
+    <div class="cover is-${g.shape || 'square'} src-${g.source}${g.local ? ' boxed' : ''}">${art ? `<img src="${esc(art)}" alt="">` : ''}</div>
     <div class="info">
       <h1>${esc(g.title)}</h1>
       <p class="facts"><span class="dot ${g.source}"></span>${facts}</p>
@@ -445,9 +448,9 @@ function detailsHTML(g) {
       <div class="btns">
         <button class="btn primary f" data-act="play" data-autofocus>▶ Play</button>
         <button class="btn f" data-act="fav">${isFav ? '★ Favourited' : '☆ Favourite'}</button>
-        <button class="btn f" data-act="${g.source === 'phone' ? 'remove' : 'hide'}">${g.source === 'phone' ? 'Remove' : 'Hide'}</button>
+        <button class="btn f" data-act="${mine ? 'remove' : 'hide'}">${mine ? 'Remove' : 'Hide'}</button>
       </div>
-      ${g.source === 'phone' ? `<div class="method">
+      ${mine ? `<div class="method">
         <h3>Opens with</h3>
         <div class="btns">${METHODS.map((m) =>
           `<button class="btn small f${m.mode === mode ? ' on' : ''}" data-act="method" data-mode="${m.mode}">${m.label}</button>`).join('')}</div>

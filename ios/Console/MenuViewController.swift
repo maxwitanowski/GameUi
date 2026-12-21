@@ -43,6 +43,10 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
 
         let config = WKWebViewConfiguration()
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "console")
+        if let games = localGames() {
+            config.userContentController.addUserScript(
+                WKUserScript(source: "window.consoleLocalGames = " + games + ";", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         menu = makeWebView(config)
         view.addSubview(menu)
 
@@ -83,6 +87,17 @@ final class MenuViewController: UIViewController, WKNavigationDelegate, WKUIDele
         web.navigationDelegate = self
         web.uiDelegate = self
         return web
+    }
+
+    // Games listed in Documents/games.json (copied there from a computer) show in the menu
+    // without ever being published with it.
+    private func localGames() -> String? {
+        guard let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
+              let data = try? Data(contentsOf: folder.appendingPathComponent("games.json")),
+              let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+              let clean = try? JSONSerialization.data(withJSONObject: list)
+        else { return nil }
+        return String(data: clean, encoding: .utf8)
     }
 
     // MARK: - Messages from the menu
