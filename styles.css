@@ -8,6 +8,7 @@
   --line: rgba(255, 255, 255, 0.12);
   --panel: #1b1d22;
   --phone: #d5d9de;
+  --retro: #b79cff;
   --ps: #3b82ff;
   --xbox: #3fc24a;
 
@@ -291,6 +292,10 @@ body:not(.pad) #tabs kbd {
   height: 7px;
   border-radius: 50%;
   background: var(--phone);
+}
+
+.dot.retro {
+  background: var(--retro);
 }
 
 .dot.ps {
@@ -1280,8 +1285,19 @@ body:not(.pad) .key:active {
     margin-left: auto;
   }
 
+  #tabs {
+    flex: 1 1 100%;
+  }
+
+  .seg {
+    width: 100%;
+  }
+
   .tab {
-    padding-inline: 12px;
+    flex: 1 1 auto;
+    padding-inline: 4px;
+    font-size: 12.5px;
+    text-align: center;
   }
 
   #tabs kbd {
@@ -1328,4 +1344,5 @@ body:not(.pad) .key:active {
 }
 
 /* Box art from other systems comes in every proportion, so it is shown whole. */
-.tile.boxed .art img, .cover.boxed img { object-fit: contain; }
+.tile.src-retro .art img,
+.cover.src-retro img { object-fit: contain; }

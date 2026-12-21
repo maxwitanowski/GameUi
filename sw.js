@@ -1,5 +1,5 @@
 // Keeps the menu itself available offline. Network first, so a new deploy or sync shows up straight away.
-const CACHE = 'console-menu-v6';
+const CACHE = 'console-menu-v7';
 const SHELL = [
   './',
   'index.html',

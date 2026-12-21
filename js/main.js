@@ -6,11 +6,13 @@ import { launchUrl, launchNote, openLink, phoneMethod, knownScheme, native } fro
 const TABS = [
   { id: 'home', label: 'Home' },
   { id: 'phone', label: 'On iPhone' },
+  { id: 'retro', label: 'Retro' },
   { id: 'ps', label: 'PlayStation' },
   { id: 'xbox', label: 'Game Pass' },
 ];
 const SOURCE = {
   phone: { name: 'On this iPhone', host: 'Installed on iPhone' },
+  retro: { name: 'Retro', host: 'Plays in RetroArch on this iPhone' },
   ps: { name: 'PlayStation', host: 'Streams from your PlayStation' },
   xbox: { name: 'Game Pass', host: 'Xbox Cloud Gaming' },
 };
@@ -19,7 +21,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const lib = { phone: [], ps: [], xbox: [] };
+const lib = { phone: [], retro: [], ps: [], xbox: [] };
 const byId = new Map();
 const synced = { ps: null, xbox: null };
 let tab = 'home';
@@ -30,8 +32,8 @@ const overlays = []; // { kind, el, returnKey, onClose }
 
 function index() {
   // The iPhone app hands over games listed in a file kept on the phone (emulator games, say).
-  const local = (window.consoleLocalGames || []).map((g) => ({ ...g, source: 'phone', local: true }));
-  lib.phone = [...state.phone.map((g) => ({ ...g, source: 'phone' })), ...local];
+  lib.retro = (window.consoleLocalGames || []).map((g) => ({ ...g, source: 'retro' }));
+  lib.phone = state.phone.map((g) => ({ ...g, source: 'phone' }));
   byId.clear();
   for (const list of Object.values(lib)) for (const g of list) byId.set(g.id, g);
 }
@@ -112,7 +114,7 @@ function tileHTML(g, { wide = false, sub = '' } = {}) {
   const shape = wide ? 'hero' : g.shape || 'square';
   const src =
     shape === 'hero' ? sized(g.hero, 880, 495) : sized(g.art, 360, shape === 'poster' ? 540 : 360);
-  return `<button class="tile f is-${shape} src-${g.source}${g.local ? ' boxed' : ''}${wide ? ' wide' : ''}" data-id="${esc(g.id)}">
+  return `<button class="tile f is-${shape} src-${g.source}${wide ? ' wide' : ''}" data-id="${esc(g.id)}">
     <span class="art" style="--h:${hue(g.title)}">${src ? `<img loading="lazy" decoding="async" src="${esc(src)}" alt="">` : ''}<span class="fallback">${esc(g.title)}</span></span>
     <span class="dot ${g.source}"></span>${state.favs.includes(g.id) ? '<span class="fav">★</span>' : ''}
     <span class="cap"><b>${esc(g.title)}</b>${sub ? `<i>${esc(sub)}</i>` : ''}</span>
@@ -134,6 +136,7 @@ function renderHome() {
   const recents = recentGames();
   const favs = shown(state.favs.map((id) => byId.get(id)).filter(Boolean));
   const phone = shown(lib.phone);
+  const retro = shown(lib.retro);
   const ps = shown(lib.ps);
   const xbox = shown(lib.xbox);
   let html = '';
@@ -150,6 +153,15 @@ function renderHome() {
     phone.length ? `${phone.length} installed` : 'Add the games you have installed',
     phone.slice(0, 16).map((g) => tileHTML(g)).join('') + actionTile('add-phone', '+', 'Add a game')
   );
+
+  if (retro.length) {
+    html += shelf(
+      SOURCE.retro.name,
+      `${retro.length} games`,
+      retro.slice(0, 14).map((g) => tileHTML(g, { sub: g.platform })).join('') +
+        (retro.length > 14 ? actionTile('tab', '›', `All ${retro.length}`, ' data-tab="retro"') : '')
+    );
+  }
 
   html += shelf(
     SOURCE.ps.name,
@@ -180,6 +192,21 @@ function renderPhone() {
       ? `${games.length} game${games.length === 1 ? '' : 's'} · opens the app on this phone`
       : 'iOS does not let a web page see what is installed, so add your games once with the + tile. Art comes from the App Store.') +
     `<div class="grid">${actionTile('add-phone', '+', 'Add a game')}${games.map((g) => tileHTML(g, { sub: g.platform || '' })).join('')}</div>`;
+}
+
+function renderRetro() {
+  const games = shown(lib.retro).sort(byTitle);
+  const systems = [...new Set(games.map((g) => g.platform || 'Other'))].sort();
+  $('[data-screen="retro"]').innerHTML =
+    pageHead(SOURCE.retro.name, games.length
+      ? `${games.length} game${games.length === 1 ? '' : 's'} · opens in RetroArch on this phone`
+      : 'No games yet. Games put in RetroArch from your PC are listed here.') +
+    systems
+      .map((sys) => {
+        const list = games.filter((g) => (g.platform || 'Other') === sys);
+        return shelf(sys, `${list.length} game${list.length === 1 ? '' : 's'}`, list.map((g) => tileHTML(g)).join(''));
+      })
+      .join('');
 }
 
 function renderPs() {
@@ -249,6 +276,7 @@ function renderScreens() {
   const key = overlays.length ? null : focusKey(focused());
   renderHome();
   renderPhone();
+  renderRetro();
   renderPs();
   renderXbox();
   if (!overlays.length) {
@@ -368,6 +396,8 @@ async function launch(g) {
     toast(state.settings.psLaunch === 'scheme'
       ? 'PS Remote Play did not open. In Settings (☰) switch PlayStation to "Shortcut".'
       : 'Shortcut "PS Remote Play" not found. Create it in Shortcuts: Open App → PS Remote Play.', 6000);
+  } else if (g.source === 'retro') {
+    toast(`Could not open ${g.title}. Check RetroArch is installed.`, 6000);
   } else if (g.source === 'phone') {
     toast(`Could not open ${g.title}. Press X on it to change how it launches.`, 6000);
   }
@@ -438,9 +468,9 @@ function detailsHTML(g) {
     .filter(Boolean).map(esc).join(' · ');
   const art = sized(g.art, 480, g.shape === 'poster' ? 720 : 480);
   const mode = g.launch?.mode || 'auto';
-  const mine = g.source === 'phone' && !g.local; // added here, so it can be removed or re-linked here
+  const mine = g.source === 'phone'; // added here, so it can be removed or re-linked here
   return `<div class="sheet">
-    <div class="cover is-${g.shape || 'square'} src-${g.source}${g.local ? ' boxed' : ''}">${art ? `<img src="${esc(art)}" alt="">` : ''}</div>
+    <div class="cover is-${g.shape || 'square'} src-${g.source}">${art ? `<img src="${esc(art)}" alt="">` : ''}</div>
     <div class="info">
       <h1>${esc(g.title)}</h1>
       <p class="facts"><span class="dot ${g.source}"></span>${facts}</p>
@@ -540,7 +570,7 @@ function runSearch(o) {
   const q = o.input.value.trim().toLowerCase();
   const grid = $('.results .grid', o.el);
   if (o.mode === 'library') {
-    const all = shown([...lib.phone, ...lib.ps, ...lib.xbox]);
+    const all = shown([...lib.phone, ...lib.retro, ...lib.ps, ...lib.xbox]);
     const hits = q ? all.filter((g) => g.title.toLowerCase().includes(q)) : recentGames();
     hits.sort((a, b) => (q ? a.title.toLowerCase().indexOf(q) - b.title.toLowerCase().indexOf(q) : 0));
     grid.innerHTML = hits.length
